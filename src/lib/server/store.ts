@@ -89,9 +89,12 @@ CREATE INDEX IF NOT EXISTS by_source ON entries(source_id, published_at DESC, id
 `;
 
 const ROW = `e.id, e.source_id, s.label AS feed, e.url, e.published_at, e.kept, CASE WHEN s.kind = 'page' THEN s.ref END AS site, e.title, CASE WHEN e.title = '' THEN e.text ELSE '' END AS text`;
+const DISPLAY = `CASE WHEN title <> '' THEN title WHEN text <> '' THEN text ELSE url END`;
 const SEARCH_LIMIT = 200;
 const EARLIEST_DATE = 631_152_000_000; // 1990: anything earlier is a broken date
 const DAY = 86_400_000;
+
+const escapeLike = (word: string) => word.replace(/[\\%_]/g, '\\$&');
 
 const wordsOf = (text: string) =>
   text
@@ -111,15 +114,15 @@ function matchWords(typed: string[], title: string[]): 'exact' | 'partial' | nul
   return result;
 }
 
+const cutPattern = (cuts: string[]) =>
+  new RegExp(cuts.map((cut) => cut.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'gi');
+
+const applyCut = (title: string, pattern: RegExp) => title.replace(pattern, ' ').replace(/\s+/g, ' ').trim() || title;
+
 // A title with every cut taken out wherever it appears, in any case. A cut
 // that would leave nothing leaves the title as it was.
 export function cutFrom(title: string, cuts: string[]): string {
-  const escaped = cuts.map((cut) => cut.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  const cut = title
-    .replace(new RegExp(escaped.join('|'), 'gi'), ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  return cut || title;
+  return applyCut(title, cutPattern(cuts));
 }
 
 export class Store {
@@ -340,9 +343,18 @@ export class Store {
   searchEntries(query: string): Entry[] {
     const typed = wordsOf(query);
     if (!typed.length) return [];
+    // Prefilter ASCII words in SQL so only matching candidates are hydrated;
+    // non-ASCII words stay in JS for Unicode case-folding, and JS verifies whole words and cuts.
+    const ascii = typed.filter((word) => /^[a-z0-9]+$/.test(word));
+    const scope: Scope = ascii.length
+      ? {
+          where: ascii.map(() => `${DISPLAY} LIKE ? ESCAPE '\\'`).join(' AND '),
+          args: ascii.map((word) => `%${escapeLike(word)}%`),
+        }
+      : { where: '1' };
     const exact: Entry[] = [];
     const partial: Entry[] = [];
-    for (const entry of this.entries({ where: '1' })) {
+    for (const entry of this.entries(scope)) {
       const found = matchWords(typed, wordsOf(displayTitle(entry)));
       if (found === 'exact') exact.push(entry);
       else if (found === 'partial') partial.push(entry);
@@ -458,17 +470,17 @@ export class Store {
 
   // Titles with their source's cuts taken out.
   private cut(entries: Entry[]): Entry[] {
-    const cuts = Map.groupBy(
+    if (!entries.length) return entries;
+    const patterns = new Map<number, RegExp>();
+    for (const [sourceId, cuts] of Map.groupBy(
       this.db.query<{ source_id: number; text: string }, []>('SELECT source_id, text FROM cuts').all(),
       (cut) => cut.source_id,
-    );
+    ))
+      patterns.set(sourceId, cutPattern(cuts.map((cut) => cut.text)));
+    if (!patterns.size) return entries;
     for (const entry of entries) {
-      const texts = cuts.get(entry.source_id);
-      if (texts && entry.title)
-        entry.title = cutFrom(
-          entry.title,
-          texts.map((cut) => cut.text),
-        );
+      const pattern = patterns.get(entry.source_id);
+      if (pattern && entry.title) entry.title = applyCut(entry.title, pattern);
     }
     return entries;
   }

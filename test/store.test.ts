@@ -245,6 +245,14 @@ test('an untitled entry is searched by the text it shows', () => {
   expect(store.searchEntries('microblog')).toHaveLength(1);
 });
 
+test('search handles non-ASCII case folding and words removed by cuts', () => {
+  saveItems(item('a', { title: 'Привет мир' }), item('b', { title: 'Guide - YouTube' }));
+  store.setCuts(feed.id, ['- YouTube']);
+  expect(store.searchEntries('привет').map((entry) => entry.title)).toEqual(['Привет мир']);
+  expect(store.searchEntries('youtube')).toEqual([]);
+  expect(store.searchEntries('guide').map((entry) => entry.title)).toEqual(['Guide']);
+});
+
 test('feeds match by name before address', () => {
   store.addSource('rss', 'https://blog.example.org/feed', 'Zeta');
   store.addSource('rss', 'https://x.example.org/feed', 'My blog');

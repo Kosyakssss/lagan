@@ -165,7 +165,7 @@ function repairEntities(xml: string): string {
   for (const match of xml.matchAll(/<!ENTITY\s+([^\s%]+)\s/g)) declared.add(match[1]!);
   return xml.replace(/&([a-z][a-z0-9]*);/gi, (reference, name: string) => {
     if (declared.has(name)) return reference;
-    return ENTITIES[name] ?? `&amp;${name};`;
+    return ENTITIES[name.toLowerCase()] ?? `&amp;${name};`;
   });
 }
 

@@ -65,9 +65,10 @@ test('JSON Feed is read', () => {
 
 test('an HTML entity XML does not know does not break the feed', () => {
   const feed = parse(
-    `<rss><channel><item><title>A&nbsp;B &mystery; C</title><link>https://example.com/a</link></item></channel></rss>`,
+    `<rss><channel><item><title>A&nbsp;B &MDASH; &mystery; C</title><link>https://example.com/a</link></item></channel></rss>`,
   );
   expect(feed.items).toHaveLength(1);
+  expect(feed.items[0]!.title).toContain('—');
   expect(feed.items[0]!.title).toContain('C');
 });
 

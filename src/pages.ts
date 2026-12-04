@@ -34,7 +34,7 @@ const home = (source: Source) =>
 
 // A link out of the app.
 const out = (url: string, words: Part, attributes: Part = '') =>
-  html`<a href="${url}" target="_blank" ${attributes}>${words}</a>`;
+  html`<a href="${url}" target="_blank" rel="noopener" ${attributes}>${words}</a>`;
 
 // A feed's address as people know it: a Bluesky account's profile rather
 // than its DID.
