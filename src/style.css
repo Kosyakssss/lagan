@@ -6,7 +6,6 @@
   --tx: #c6dde8;
   --link: #fffcf0;
   --line: color-mix(in srgb, var(--link) 45%, transparent);
-  --press: color-mix(in srgb, var(--link) 18%, transparent);
   background: var(--bg);
   color: var(--tx);
   font:
@@ -39,16 +38,31 @@ body {
 
 a {
   color: var(--link);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.2em;
   border-radius: 0.2em;
+  text-decoration: underline;
+  text-decoration-thickness: 1.25px;
+  text-underline-offset: 0.31em;
+  text-decoration-skip-ink: auto;
+  text-decoration-color: color-mix(in srgb, currentColor 44%, transparent);
+  transition:
+    text-decoration-color 140ms ease,
+    background-color 120ms ease;
+}
+
+a:visited {
+  text-decoration-style: dotted;
+  text-decoration-color: color-mix(in srgb, currentColor 52%, transparent);
+}
+
+a:hover {
+  text-decoration-color: color-mix(in srgb, currentColor 88%, transparent);
 }
 
 /* Pressing anything shows it: a link lights up under the finger, a button
    gives a little. */
 a:active {
-  background: var(--press);
-  box-shadow: 0 0 0 0.15em var(--press);
+  background: color-mix(in srgb, currentColor 16%, transparent);
+  box-shadow: 0 0 0 0.16em color-mix(in srgb, currentColor 16%, transparent);
 }
 
 button:active,
@@ -121,7 +135,7 @@ p {
   overflow-wrap: anywhere;
   font-size: 1.125rem;
   font-weight: 500;
-  line-height: 1.3;
+  line-height: 1.5;
 }
 
 .entries li > a:visited {
@@ -132,7 +146,7 @@ p {
 /* Under a pointer, a visited link shows its line again. */
 @media (hover: hover) {
   .entries li > a:visited:hover {
-    text-decoration-color: currentColor;
+    text-decoration-color: color-mix(in srgb, currentColor 88%, transparent);
   }
 }
 
@@ -146,15 +160,16 @@ p {
 
 .from {
   min-width: 0;
+  padding-block: 0.12em;
   overflow: hidden;
   color: var(--tx);
-  text-decoration: none;
+  text-decoration-line: none;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 .from:hover {
-  text-decoration: underline;
+  text-decoration-line: underline;
 }
 
 .meta time {
@@ -427,6 +442,7 @@ button.filled {
     animation: none;
   }
 
+  a,
   .buttons.stop,
   .stop button {
     transition: none;
