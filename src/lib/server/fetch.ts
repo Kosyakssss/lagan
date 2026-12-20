@@ -153,7 +153,7 @@ async function fetchRss(source: Pick<Source, 'ref' | 'etag' | 'last_modified'>):
 
 // ---- Bluesky: posts are read straight from each account's public data server
 
-type Json = Record<string, any>;
+type Json = Record<string, unknown>;
 const identities = new Map<string, { pds: string; handle: string }>();
 
 async function getJson(url: string): Promise<Json> {
@@ -167,8 +167,9 @@ async function identity(did: string) {
     ? `https://${did.slice('did:web:'.length)}/.well-known/did.json`
     : `https://plc.directory/${did}`;
   const doc = await getJson(url);
-  const pds = (doc.service as Json[] | undefined)?.find((service) => service.id?.endsWith('atproto_pds'))
-    ?.serviceEndpoint as string | undefined;
+  const pds = (doc.service as Json[] | undefined)?.find(
+    (service) => typeof service.id === 'string' && service.id.endsWith('atproto_pds'),
+  )?.serviceEndpoint as string | undefined;
   if (!pds) throw new Error('No data server for this account');
   const aka = (doc.alsoKnownAs as string[] | undefined)?.find((name) => name.startsWith('at://'));
   const found = { pds, handle: aka ? aka.slice(5) : did };
@@ -193,14 +194,15 @@ async function record(uri: string) {
 async function describe(post: Json): Promise<string> {
   let text = typeof post.text === 'string' ? post.text : '';
   const embed = post.embed as Json | undefined;
-  const external = embed?.external?.uri as string | undefined;
+  const external = (embed?.external as Json | undefined)?.uri as string | undefined;
   if (external && !text.includes(external)) text += `\n${external}`;
-  const quoted = (embed?.record?.record?.uri ?? embed?.record?.uri) as string | undefined;
+  const quotedRecord = embed?.record as Json | undefined;
+  const quoted = ((quotedRecord?.record as Json | undefined)?.uri ?? quotedRecord?.uri) as string | undefined;
   if (quoted) {
     const target = await record(quoted);
     if (target && typeof target.value.text === 'string') text += `\n\n@${target.handle}: ${target.value.text}`;
   }
-  if (embed?.video || embed?.media?.video) text += '\n\n[video]';
+  if (embed?.video || (embed?.media as Json | undefined)?.video) text += '\n\n[video]';
   return text.trim();
 }
 
@@ -227,7 +229,7 @@ async function fetchAtproto(did: string, since: number | null): Promise<FetchRes
     }
     for (const { uri, value } of (reposts.records ?? []) as { uri: string; value: Json }[]) {
       const published = parseDate(value.createdAt);
-      const subject = value.subject?.uri as string | undefined;
+      const subject = (value.subject as Json | undefined)?.uri as string | undefined;
       if (!subject || !fresh(published)) continue;
       const target = await record(subject);
       if (target)
