@@ -218,7 +218,10 @@ async function fetchAtproto(did: string, since: number | null): Promise<FetchRes
     const { pds } = await identity(did);
     const list = (collection: string) =>
       getJson(`${pds}/xrpc/com.atproto.repo.listRecords?repo=${did}&collection=${collection}&limit=50`);
-    const [posts, reposts] = await Promise.all([list('app.bsky.feed.post'), list('app.bsky.feed.repost')]);
+    const { posts, reposts } = await Promise.allKeyed({
+      posts: list('app.bsky.feed.post'),
+      reposts: list('app.bsky.feed.repost'),
+    });
     const fresh = (time: number | null) => since === null || (time !== null && time >= since - 86_400_000);
     const items: Item[] = [];
     for (const { uri, value } of (posts.records ?? []) as { uri: string; value: Json }[]) {

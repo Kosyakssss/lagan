@@ -28,13 +28,15 @@ const htmxName = `/htmx.${Bun.hash(htmx).toString(36)}.js`;
 // a small one for browser tabs, a larger one for a phone's home screen. Named by
 // what is in them too. Both are art/crow/head-icon.svg: the crow's head, cut free
 // of the buoy, from Kote's drawing (the rest of it is in art/crow too).
-const icons = await Promise.all(
-  ['favicon', 'apple-touch-icon'].map(async (name) => {
-    const bytes = await Bun.file(new URL(`./icon/${name}.png`, import.meta.url)).bytes();
-    return { path: `/${name}.${Bun.hash(bytes).toString(36)}.png`, bytes };
-  }),
-);
-const [favicon, touchIcon] = icons as [(typeof icons)[0], (typeof icons)[0]];
+const loadIcon = async (name: string) => {
+  const bytes = await Bun.file(new URL(`./icon/${name}.png`, import.meta.url)).bytes();
+  return { path: `/${name}.${Bun.hash(bytes).toString(36)}.png`, bytes };
+};
+
+const icons = await Promise.allKeyed({
+  favicon: loadIcon('favicon'),
+  touch: loadIcon('apple-touch-icon'),
+});
 
 // A page on another site must not be able to change anything here.
 export function sameOrigin(request: Request): boolean {
@@ -98,7 +100,7 @@ const query = (request: Request) => new URL(request.url).searchParams;
 // The app, served under `base`: '' or a path such as '/lagan'.
 export function app({ store, wake, follow }: Lagan, base = '') {
   const at = (path: string) => base + path;
-  const views = pages(base, at(htmxName), { favicon: at(favicon.path), touch: at(touchIcon.path) });
+  const views = pages(base, at(htmxName), { favicon: at(icons.favicon.path), touch: at(icons.touch.path) });
   const counts = () => ({ kept: store.keptCount(), feeds: store.sources().length });
   const missing = () => sent(views.missing(counts()), 404);
   const followed = (ref: string) => store.sources().find((source) => source.ref === ref);
@@ -331,7 +333,7 @@ export function app({ store, wake, follow }: Lagan, base = '') {
         },
       }),
       ...Object.fromEntries(
-        icons.map(({ path, bytes }) => [
+        Object.values(icons).map(({ path, bytes }) => [
           at(path),
           new Response(bytes, {
             headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=31536000, immutable' },
